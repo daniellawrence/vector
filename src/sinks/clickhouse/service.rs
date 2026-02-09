@@ -141,11 +141,13 @@ fn set_uri_query(
     insert_random_shard: bool,
     query_settings: QuerySettingsConfig,
 ) -> crate::Result<Uri> {
+    let hostname = crate::get_hostname().unwrap_or_default();
     let query = url::form_urlencoded::Serializer::new(String::new())
         .append_pair(
             "query",
             format!(
-                "INSERT INTO \"{}\".\"{}\" FORMAT {}",
+                "/* vector_host: {} */ INSERT INTO \"{}\".\"{}\" FORMAT {}",
+                hostname,
                 database,
                 table.replace('\"', "\\\""),
                 format
@@ -211,6 +213,10 @@ mod tests {
     use super::super::config::AsyncInsertSettingsConfig;
     use super::*;
 
+    fn expected_hostname() -> String {
+        crate::get_hostname().unwrap_or_default()
+    }
+
     #[test]
     fn encode_valid() {
         let uri = set_uri_query(
@@ -224,13 +230,20 @@ mod tests {
             QuerySettingsConfig::default(),
         )
         .unwrap();
+        let host = url::form_urlencoded::Serializer::new(String::new())
+            .append_pair("x", &format!("/* vector_host: {} */", expected_hostname()))
+            .finish();
+        let encoded_comment = host.trim_start_matches("x=");
+
         assert_eq!(
             uri.to_string(),
-            "http://localhost:80/?\
-                                     input_format_import_nested_json=1&\
-                                     input_format_skip_unknown_fields=0&\
-                                     date_time_input_format=best_effort&\
-                                     query=INSERT+INTO+%22my_database%22.%22my_table%22+FORMAT+JSONEachRow"
+            format!(
+                "http://localhost:80/?\
+                 input_format_import_nested_json=1&\
+                 input_format_skip_unknown_fields=0&\
+                 date_time_input_format=best_effort&\
+                 query={encoded_comment}+INSERT+INTO+%22my_database%22.%22my_table%22+FORMAT+JSONEachRow"
+            )
         );
 
         let uri = set_uri_query(
@@ -246,10 +259,12 @@ mod tests {
         .unwrap();
         assert_eq!(
             uri.to_string(),
-            "http://localhost:80/?\
-                                     input_format_import_nested_json=1&\
-                                     input_format_skip_unknown_fields=0&\
-                                     query=INSERT+INTO+%22my_database%22.%22my_%5C%22table%5C%22%22+FORMAT+JSONEachRow"
+            format!(
+                "http://localhost:80/?\
+                 input_format_import_nested_json=1&\
+                 input_format_skip_unknown_fields=0&\
+                 query={encoded_comment}+INSERT+INTO+%22my_database%22.%22my_%5C%22table%5C%22%22+FORMAT+JSONEachRow"
+            )
         );
 
         let uri = set_uri_query(
@@ -265,11 +280,13 @@ mod tests {
         .unwrap();
         assert_eq!(
             uri.to_string(),
-            "http://localhost:80/?\
-                                     input_format_import_nested_json=1&\
-                                     input_format_skip_unknown_fields=1&\
-                                     date_time_input_format=best_effort&\
-                                     query=INSERT+INTO+%22my_database%22.%22my_%5C%22table%5C%22%22+FORMAT+JSONAsObject"
+            format!(
+                "http://localhost:80/?\
+                 input_format_import_nested_json=1&\
+                 input_format_skip_unknown_fields=1&\
+                 date_time_input_format=best_effort&\
+                 query={encoded_comment}+INSERT+INTO+%22my_database%22.%22my_%5C%22table%5C%22%22+FORMAT+JSONAsObject"
+            )
         );
 
         let uri = set_uri_query(
@@ -285,10 +302,12 @@ mod tests {
         .unwrap();
         assert_eq!(
             uri.to_string(),
-            "http://localhost:80/?\
-                                     input_format_import_nested_json=1&\
-                                     date_time_input_format=best_effort&\
-                                     query=INSERT+INTO+%22my_database%22.%22my_%5C%22table%5C%22%22+FORMAT+JSONAsObject"
+            format!(
+                "http://localhost:80/?\
+                 input_format_import_nested_json=1&\
+                 date_time_input_format=best_effort&\
+                 query={encoded_comment}+INSERT+INTO+%22my_database%22.%22my_%5C%22table%5C%22%22+FORMAT+JSONAsObject"
+            )
         );
 
         let uri = set_uri_query(
@@ -311,13 +330,15 @@ mod tests {
         .unwrap();
         assert_eq!(
             uri.to_string(),
-            "http://localhost:80/?\
-                                     input_format_import_nested_json=1&\
-                                     date_time_input_format=best_effort&\
-                                     async_insert=1&\
-                                     wait_for_async_insert=1&\
-                                     wait_for_async_insert_timeout=500&\
-                                     query=INSERT+INTO+%22my_database%22.%22my_%5C%22table%5C%22%22+FORMAT+JSONAsObject"
+            format!(
+                "http://localhost:80/?\
+                 input_format_import_nested_json=1&\
+                 date_time_input_format=best_effort&\
+                 async_insert=1&\
+                 wait_for_async_insert=1&\
+                 wait_for_async_insert_timeout=500&\
+                 query={encoded_comment}+INSERT+INTO+%22my_database%22.%22my_%5C%22table%5C%22%22+FORMAT+JSONAsObject"
+            )
         );
     }
 
